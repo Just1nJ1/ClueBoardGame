@@ -6,7 +6,7 @@
   "scripts": {
     "start": "node server.js",
     "test": "node test/run-tests.js",
-    "deploy": "node test/run-tests.js && git subtree push --prefix public origin gh-pages"
+    "deploy": "node test/run-tests.js && git -c credential.helper= -c \"credential.helper=!gh auth git-credential\" subtree push --prefix public origin gh-pages"
   },
   "engines": {
     "node": ">=14.10"

@@ -125,7 +125,9 @@ button { touch-action: manipulation; cursor: pointer; }
 .tag.turn { background: #2f4a1d; color: #b2f2bb; }
 .x-btn { background: none; border: 0; color: var(--muted); font-size: 18px; padding: 0 6px; }
 
-.char-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.char-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+.char-grid .char-opt { padding: 8px 2px 6px; }
+.char-grid .char-opt .ce { font-size: 24px; }
 .char-opt {
   border: 2px solid var(--line); border-radius: 12px; background: var(--bg2); padding: 10px 4px 8px;
   text-align: center; position: relative;
@@ -269,6 +271,8 @@ button { touch-action: manipulation; cursor: pointer; }
 .nb th.me { color: #8ec5ff; }
 .nb td.nm { text-align: left; padding-left: 6px; width: 34%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer; }
 .nb th.nm { width: 34%; }
+.nb.many th.nm { width: 27%; }
+.nb.many td.mk { font-size: 13px; }
 .nb tr.known td.nm { text-decoration: line-through; color: var(--muted); }
 .nb tr.sus td.nm { color: var(--gold); font-weight: 700; }
 .nb tr.grp td { background: var(--panel); color: var(--gold); font-weight: 700; text-align: left; padding-left: 6px; height: 28px; font-size: 12px; }
@@ -321,6 +325,8 @@ button { touch-action: manipulation; cursor: pointer; }
 .modal h2 { margin: 0 0 4px; font-size: 19px; }
 .modal .desc { color: var(--muted); font-size: 13px; margin: 0 0 12px; }
 .opt-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 12px; }
+.opt-grid.cols-4 { grid-template-columns: repeat(4, 1fr); gap: 6px; }
+.opt-grid.cols-4 .opt { padding: 8px 2px; }
 .opt {
   border: 2px solid var(--line); background: var(--panel); border-radius: 12px; padding: 8px 4px;
   text-align: center; font-size: 13px; position: relative;
@@ -329,6 +335,25 @@ button { touch-action: manipulation; cursor: pointer; }
 .opt.sel { border-color: var(--gold); background: #3a3320; }
 .opt .mine-mark { position: absolute; top: 3px; right: 5px; font-size: 10px; color: #8ec5ff; }
 .opt .nb-mark { position: absolute; top: 3px; left: 6px; font-size: 11px; font-weight: 800; }
+.opt.known { opacity: .5; }
+.opt.known .oe { filter: grayscale(1); }
+.opt.known .mine-mark { color: var(--muted); }
+.opt.known.sel { opacity: .9; }
+.opt.mine { opacity: .28; cursor: not-allowed; }
+.opt.mine .oe { filter: grayscale(1); }
+.opt.mine:active { transform: none; }
+.legend { font-size: 12px; line-height: 1.8; }
+.legend .lg { display: inline-block; border: 1px solid var(--line); border-radius: 6px; padding: 0 6px; background: var(--panel); }
+.legend .lg.mine { opacity: .45; }
+.legend .lg.known { opacity: .7; }
+.modal-tabs {
+  position: sticky; top: -16px; z-index: 2; display: flex; gap: 6px;
+  margin: -16px -14px 12px; padding: 12px 14px 10px; background: var(--bg2); border-bottom: 1px solid var(--line);
+}
+.modal-tabs button {
+  flex: 1; border: 1px solid var(--line); background: var(--panel); border-radius: 10px; padding: 8px 0; font-size: 14px; color: var(--muted);
+}
+.modal-tabs button.active { background: var(--panel2); color: var(--gold); border-color: var(--gold-dim); }
 .modal-actions { display: flex; gap: 8px; margin-top: 6px; }
 .modal-actions .btn { flex: 1; }
 .big-reveal { text-align: center; padding: 8px 0 4px; }

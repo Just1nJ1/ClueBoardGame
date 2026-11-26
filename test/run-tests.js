@@ -35,8 +35,10 @@ function cidOf(g, pid) { return g.player(pid).clientId; }
 
 console.log('棋盘');
 test('棋盘数据自检通过', () => assert.deepStrictEqual(D.validate(), []));
-test('9 个房间、6 个嫌疑人、6 件凶器', () => {
-  assert.strictEqual(D.ROOMS.length, 9); assert.strictEqual(D.SUSPECTS.length, 6); assert.strictEqual(D.WEAPONS.length, 6);
+test('9 个房间、8 个嫌疑人、8 件凶器，每个嫌疑人起点不同', () => {
+  assert.strictEqual(D.ROOMS.length, 9); assert.strictEqual(D.SUSPECTS.length, 8); assert.strictEqual(D.WEAPONS.length, 8);
+  assert.strictEqual(new Set(D.SUSPECTS.map(s => s.start.join(','))).size, 8);
+  assert.strictEqual(new Set(D.SUSPECTS.map(s => s.color)).size, 8);
 });
 test('每条地道两端都是房间并互通', () => {
   D.TUNNELS.forEach(t => {
@@ -67,9 +69,10 @@ test('加入、重名、第一个人是房主', () => {
   throwsGame(() => g.act('anotherclient1', { type: 'join', name: 'P1' }, ON), /已经有人/);
   throwsGame(() => g.act('anotherclient2', { type: 'join', name: '   ' }, ON), /用户名/);
 });
-test('最多 6 人', () => {
-  const g = newLobby(6);
-  throwsGame(() => g.act('client7xxxxx', { type: 'join', name: 'X' }, ON), /已满/);
+test('最多 8 人', () => {
+  const g = newLobby(8);
+  assert.strictEqual(g.players.length, 8);
+  throwsGame(() => g.act('client9xxxxx', { type: 'join', name: 'X' }, ON), /已满/);
 });
 test('角色不能重复选择', () => {
   const g = newLobby(2);
@@ -94,21 +97,21 @@ test('房主离开后自动移交', () => {
 });
 
 console.log('发牌');
-test('发牌：18 张不重复，答案不在任何人手里，人数 2~6 都正确', () => {
-  for (let n = 2; n <= 6; n++) {
+test('发牌：22 张不重复，答案不在任何人手里，人数 2~8 都正确', () => {
+  for (let n = 2; n <= 8; n++) {
     for (let k = 0; k < 30; k++) {
       const g = newLobby(n);
       g.act('client0xxxx', { type: 'start' });
       const all = [].concat.apply([], g.players.map(p => p.hand));
-      assert.strictEqual(all.length, 18);
-      assert.strictEqual(new Set(all).size, 18);
+      assert.strictEqual(all.length, 22);
+      assert.strictEqual(new Set(all).size, 22);
       const sol = g.g.solution;
       [sol.suspect, sol.weapon, sol.room].forEach(c => assert(all.indexOf(c) < 0));
       const counts = g.players.map(p => p.hand.length);
       assert(Math.max.apply(null, counts) - Math.min.apply(null, counts) <= 1);
       assert(g.players.every(p => p.charId), '每人都有角色');
       assert.strictEqual(new Set(g.players.map(p => p.charId)).size, n);
-      assert.strictEqual(new Set(Object.values(g.g.weapons)).size, 6, '凶器分在 6 个不同房间');
+      assert.strictEqual(new Set(Object.values(g.g.weapons)).size, 8, '凶器分在 8 个不同房间');
     }
   }
 });
@@ -348,7 +351,7 @@ test('规则引擎在浏览器里（没有 Node crypto）也能发牌、对局�
     ['a', 'b', 'c', 'd'].forEach(n => g.act('client-' + n + '-xxxx', { type: 'join', name: n }, ON));
     g.act('client-a-xxxx', { type: 'start' });
     const all = [].concat.apply([], g.players.map(p => p.hand));
-    assert.strictEqual(new Set(all).size, 18);
+    assert.strictEqual(new Set(all).size, 22);
     assert(/^[0-9a-f]{12}$/.test(g.g.id), '浏览器里生成的 id 格式正确');
     const cur = g.player(g.g.turn);
     g.act(cur.clientId, { type: 'roll' });
@@ -372,11 +375,24 @@ test('规则引擎在浏览器里（没有 Node crypto）也能发牌、对局�
   counts.forEach(c => assert(c > 800 && c < 1200, '骰子分布异常 ' + counts));
 });
 
+console.log('8 人局');
+test('8 人局：每人 2~3 张牌，8 个角色都分配到，新起点都能走出去', () => {
+  const g = newLobby(8);
+  g.act('client0xxxx', { type: 'start' });
+  const counts = g.players.map(p => p.hand.length).sort();
+  assert.deepStrictEqual(counts, [2, 2, 3, 3, 3, 3, 3, 3]);
+  assert.strictEqual(new Set(g.players.map(p => p.charId)).size, 8);
+  D.SUSPECTS.forEach(s => {
+    const r = g.computeReachable(s.id, 2, null);
+    assert(Object.keys(r).length > 0, s.name + ' 的起点被堵死了');
+  });
+});
+
 console.log('随机对局（机器人乱玩 300 局，检查不会卡死或报错）');
 test('300 局随机对局都能正常结束', () => {
   let turnsTotal = 0, solved = 0, last = 0;
   for (let k = 0; k < 300; k++) {
-    const n = 2 + (k % 5);
+    const n = 2 + (k % 7);
     const g = playing(n);
     let guard = 0;
     while (g.phase === 'playing') {
@@ -409,7 +425,7 @@ test('300 局随机对局都能正常结束', () => {
         const pick = rooms.length && Math.random() < 0.8 ? rooms[Math.floor(Math.random() * rooms.length)] : keys[Math.floor(Math.random() * keys.length)];
         g.act(cid, { type: 'move', target: pick });
       } else if (gg.step === 'suggest') {
-        g.act(cid, { type: 'suggest', suspect: D.SUSPECTS[Math.floor(Math.random() * 6)].id, weapon: D.WEAPONS[Math.floor(Math.random() * 6)].id });
+        g.act(cid, { type: 'suggest', suspect: D.SUSPECTS[Math.floor(Math.random() * D.SUSPECTS.length)].id, weapon: D.WEAPONS[Math.floor(Math.random() * D.WEAPONS.length)].id });
       } else if (gg.step === 'post') {
         g.act(cid, { type: 'endTurn' });
       }
@@ -516,12 +532,12 @@ async function e2e() {
     await settle();
     phones.forEach(ph => {
       assert.strictEqual(ph.state.phase, 'playing');
-      assert(ph.state.you.hand.length === 6);
+      assert(ph.state.you.hand.length === 7 || ph.state.you.hand.length === 8, '3 人分 22 张：7 或 8 张');
       assert.strictEqual(ph.state.game.solution, null);
     });
     const hands = phones.map(ph => ph.state.you.hand);
-    assert.strictEqual(new Set([].concat.apply([], hands)).size, 18);
-    console.log('  ✓ 开局：每人收到自己的 6 张牌，看不到答案'); passed++;
+    assert.strictEqual(new Set([].concat.apply([], hands)).size, 22);
+    console.log('  ✓ 开局：每人收到自己的 7~8 张牌，看不到答案'); passed++;
 
     const turnId = phones[0].state.game.turn;
     const cur = phones.find(ph => ph.state.you.id === turnId);
@@ -538,13 +554,14 @@ async function e2e() {
     console.log('  ✓ 掷骰子、选择位置、其他人实时看到移动'); passed++;
 
     // 断线重连：关掉一台的连接，大家看到离线；重新连上恢复
+    const handBefore = others[1].state.you.hand.slice();
     others[1].req.destroy();
     await settle();
     assert.strictEqual(cur.state.players.find(p => p.id === others[1].state.you.id).online, false);
     await listen(others[1]);
     await settle();
     assert.strictEqual(cur.state.players.find(p => p.id === others[1].state.you.id).online, true);
-    assert.strictEqual(others[1].state.you.hand.length, 6, '重连后手牌还在');
+    assert.deepStrictEqual(others[1].state.you.hand, handBefore, '重连后手牌还在');
     console.log('  ✓ 断线显示离线，重连后恢复身份和手牌'); passed++;
   } finally {
     phones.forEach(ph => ph.req && ph.req.destroy());

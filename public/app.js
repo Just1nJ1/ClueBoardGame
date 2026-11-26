@@ -358,7 +358,7 @@
     if (ui.mode === 'room' && V.room) renderRoomShare();
     else renderLanShare();
 
-    $('#lobby-count').textContent = V.players.length + ' / 6';
+    $('#lobby-count').textContent = V.players.length + ' / ' + D.SUSPECTS.length;
     $('#lobby-players').innerHTML = V.players.map(function (p) {
       var s = suspect(p.charId);
       return '<li><span class="dot ' + (p.online ? 'on' : '') + '"></span>' +
@@ -492,7 +492,7 @@
     var list = D.SUSPECTS.filter(function (s) { var p = positions[s.id]; return p && p.room === pos.room; }).map(function (s) { return s.id; });
     var i = Math.max(0, list.indexOf(charId));
     var gap = 1.05;
-    var cols = Math.max(1, Math.min(list.length || 1, Math.floor((r.rect.w - 0.4) / gap), 3));
+    var cols = Math.max(1, Math.min(list.length || 1, Math.floor((r.rect.w - 0.4) / gap), 4));
     var row = Math.floor(i / cols), col = i % cols;
     var n = Math.min(cols, list.length - row * cols) || 1;
     return { x: r.rect.x + r.rect.w / 2 - (n * gap) / 2 + gap / 2 + col * gap, y: r.rect.y + 1.75 + row * 1.1 };
@@ -843,9 +843,10 @@
       return flags[card] === 'known' || order.some(function (pid) { return (m[pid] || a[pid]) === 'yes'; });
     }
     var html = '<p class="hint" style="margin-top:4px">还可能是答案：嫌疑人 <b>' + remain[0] + '</b> · 凶器 <b>' + remain[1] + '</b> · 房间 <b>' + remain[2] + '</b>。点名字标记怀疑/排除，点格子记录谁有这张牌（✗→✓→?）。灰色是自动推出来的。</p>';
-    html += '<table class="nb"><thead><tr><th class="nm">线索</th>' + order.map(function (pid) {
+    var many = order.length > 6;
+    html += '<table class="nb' + (many ? ' many' : '') + '"><thead><tr><th class="nm">线索</th>' + order.map(function (pid) {
       var p = player(pid);
-      return '<th class="' + (pid === myId() ? 'me' : '') + '">' + esc(p ? p.name.slice(0, 3) : '?') + '</th>';
+      return '<th class="' + (pid === myId() ? 'me' : '') + '">' + esc(p ? p.name.slice(0, many ? 2 : 3) : '?') + '</th>';
     }).join('') + '</tr></thead><tbody>';
     groups.forEach(function (gr) {
       html += '<tr class="grp"><td colspan="' + (order.length + 1) + '">' + gr[0] + '</td></tr>';
@@ -867,10 +868,29 @@
     return html;
   }
 
-  $('#tab-content').addEventListener('click', function (e) {
+  // 每张牌在我看来的状态：我有 / 笔记里记了谁有 / 被我手动排除
+  function cardKnowledge() {
+    var g = V.game, me = V.you;
+    var nb = nbLoad(), marks = nb.marks || {}, flags = nb.flags || {};
+    var auto = autoMarks();
+    var res = {};
+    Object.keys(D.cardById).forEach(function (id) {
+      var holder = null;
+      g.order.forEach(function (pid) {
+        var v = (marks[id] || {})[pid] || (auto[id] || {})[pid];
+        if (v === 'yes' && !holder) holder = pid;
+      });
+      var mine = !!(me && me.hand.indexOf(id) >= 0);
+      res[id] = { mine: mine, holder: mine ? myId() : holder, excluded: flags[id] === 'known' };
+    });
+    return res;
+  }
+
+  // 笔记表格的点击（标签页和指控弹窗里共用）；处理了返回 true
+  function handleNotesClick(e) {
     var row = e.target.closest('[data-nbrow]');
     var cell = e.target.closest('[data-nbcell]');
-    if (!row && !cell) return;
+    if (!row && !cell) return false;
     var nb = nbLoad();
     nb.marks = nb.marks || {}; nb.flags = nb.flags || {};
     if (row) {
@@ -884,8 +904,9 @@
       (nb.marks[parts[0]] = nb.marks[parts[0]] || {})[parts[1]] = cyc[(cyc.indexOf(cur) + 1) % cyc.length];
     }
     nbSave(nb);
-    renderTab();
-  });
+    return true;
+  }
+  $('#tab-content').addEventListener('click', function (e) { if (handleNotesClick(e)) renderTab(); });
 
   function logHTML() {
     var items = V.log.slice().reverse();
@@ -952,7 +973,7 @@
     return info;
   }
   function optGrid(list, field, state, info) {
-    return '<div class="opt-grid">' + list.map(function (c) {
+    return '<div class="opt-grid' + (list.length % 4 === 0 ? ' cols-4' : '') + '">' + list.map(function (c) {
       return '<button class="opt ' + (state[field] === c.id ? 'sel' : '') + '" data-f="' + field + '" data-v="' + c.id + '">' +
         (info[c.id] ? '<span class="mine-mark">' + info[c.id] + '</span>' : '') +
         '<span class="oe">' + c.emoji + '</span>' + c.name + '</button>';
@@ -993,36 +1014,79 @@
     draw();
   }
 
+  // 指控用的选项：我有的牌灰掉且不能选；笔记里记了别人有 / 手动排除的牌灰掉但仍可选
+  function accuseGrid(list, field, know) {
+    return '<div class="opt-grid' + (list.length % 4 === 0 ? ' cols-4' : '') + '">' + list.map(function (c) {
+      var k = know[c.id];
+      var cls = ui.acc[field] === c.id ? ' sel' : '';
+      var mark = '';
+      if (k.mine) { cls += ' mine'; mark = '我有'; }
+      else if (k.holder) { var hp = player(k.holder); cls += ' known'; mark = (hp ? esc(hp.name.slice(0, 3)) : '别人') + '有'; }
+      else if (k.excluded) { cls += ' known'; mark = '已排除'; }
+      return '<button class="opt' + cls + '" data-f="' + field + '" data-v="' + c.id + '"' + (k.mine ? ' disabled' : '') + '>' +
+        (mark ? '<span class="mine-mark">' + mark + '</span>' : '') +
+        '<span class="oe">' + c.emoji + '</span>' + c.name + '</button>';
+    }).join('') + '</div>';
+  }
+
   function openAccuse() {
     ui.acc = {};
+    var know0 = cardKnowledge();
     var pos = myPos();
-    if (pos && pos.room) ui.acc.room = pos.room;
-    function draw() {
-      var info = knownForPicker();
-      var ready = ui.acc.suspect && ui.acc.weapon && ui.acc.room;
-      var el = openModal('accuse',
+    if (pos && pos.room && !know0[pos.room].mine) ui.acc.room = pos.room;
+    var el = openModal('accuse',
+      '<div class="modal-tabs"><button data-mt="accuse" class="active">⚖️ 指控</button><button data-mt="notes">📝 笔记</button></div>' +
+      '<div id="acc-pane"></div><div id="acc-notes" class="hidden"></div>');
+    function ready() { return !!(ui.acc.suspect && ui.acc.weapon && ui.acc.room); }
+    function drawAccuse() {
+      var know = cardKnowledge();
+      $('#acc-pane').innerHTML =
         '<h2>⚖️ 最终指控</h2>' +
         '<p class="desc">指控可以选任意房间。<b style="color:#ff8787">猜错就会出局！</b>（出局后仍需帮别人反驳）</p>' +
-        '<div class="section-title">凶手</div>' + optGrid(D.SUSPECTS, 'suspect', ui.acc, info) +
-        '<div class="section-title">凶器</div>' + optGrid(D.WEAPONS, 'weapon', ui.acc, info) +
-        '<div class="section-title">案发房间</div>' + optGrid(D.ROOMS, 'room', ui.acc, info) +
+        '<p class="desc legend"><span class="lg mine">我有</span> 你手里的牌，不可能是答案，不能选　<span class="lg known">某某有</span> 笔记里记了别人有，仍可选</p>' +
+        '<div class="section-title">凶手</div>' + accuseGrid(D.SUSPECTS, 'suspect', know) +
+        '<div class="section-title">凶器</div>' + accuseGrid(D.WEAPONS, 'weapon', know) +
+        '<div class="section-title">案发房间</div>' + accuseGrid(D.ROOMS, 'room', know) +
         '<div class="modal-actions"><button class="btn" data-m="cancel">再想想</button>' +
-        '<button class="btn btn-danger" data-m="ok" ' + (ready ? '' : 'disabled') + '>确认指控</button></div>');
-      el.addEventListener('click', function (e) {
-        var o = e.target.closest('.opt');
-        if (o) { pickOpt(el, o, ui.acc); el.querySelector('[data-m=ok]').disabled = !(ui.acc.suspect && ui.acc.weapon && ui.acc.room); return; }
-        var m = e.target.closest('[data-m]');
-        if (!m) return;
-        if (m.dataset.m === 'cancel') closeModal();
-        if (m.dataset.m === 'ok' && !m.disabled) {
-          var txt = '确定指控：' + cname(ui.acc.suspect) + ' 在' + cname(ui.acc.room) + ' 用' + cname(ui.acc.weapon) + '？';
-          if (!confirm(txt)) return;
-          m.disabled = true;
-          act('accuse', { suspect: ui.acc.suspect, weapon: ui.acc.weapon, room: ui.acc.room }).then(function (r) { if (r.ok) closeModal(); else m.disabled = false; });
-        }
-      });
+        '<button class="btn btn-danger" data-m="ok" ' + (ready() ? '' : 'disabled') + '>确认指控</button></div>';
     }
-    draw();
+    function drawNotes() { $('#acc-notes').innerHTML = notesHTML(); }
+    function showTab(t) {
+      $all('[data-mt]', el).forEach(function (b) { b.classList.toggle('active', b.dataset.mt === t); });
+      if (t === 'notes') drawNotes(); else drawAccuse();  // 切回来时按最新笔记重新标灰
+      $('#acc-pane').classList.toggle('hidden', t !== 'accuse');
+      $('#acc-notes').classList.toggle('hidden', t !== 'notes');
+      el.scrollTop = 0;
+    }
+    drawAccuse();
+    el.addEventListener('click', function (e) {
+      var mt = e.target.closest('[data-mt]');
+      if (mt) { showTab(mt.dataset.mt); return; }
+      if (handleNotesClick(e)) { drawNotes(); return; }
+      var o = e.target.closest('.opt');
+      if (o) {
+        if (o.disabled || o.classList.contains('mine')) return;
+        pickOpt(el, o, ui.acc);
+        el.querySelector('[data-m=ok]').disabled = !ready();
+        return;
+      }
+      var m = e.target.closest('[data-m]');
+      if (!m) return;
+      if (m.dataset.m === 'cancel') closeModal();
+      if (m.dataset.m === 'ok' && !m.disabled) {
+        var know = cardKnowledge();
+        var warn = [ui.acc.suspect, ui.acc.weapon, ui.acc.room].filter(function (c) { return know[c].holder || know[c].excluded; })
+          .map(function (c) {
+            var hp = player(know[c].holder);
+            return cname(c) + (hp ? ' 在笔记里记的是 ' + hp.name + ' 有' : ' 被你标记为已排除');
+          });
+        var txt = '确定指控：' + cname(ui.acc.suspect) + ' 在' + cname(ui.acc.room) + ' 用' + cname(ui.acc.weapon) + '？' +
+          (warn.length ? '\n\n⚠️ 注意：' + warn.join('；') : '');
+        if (!confirm(txt)) return;
+        m.disabled = true;
+        act('accuse', { suspect: ui.acc.suspect, weapon: ui.acc.weapon, room: ui.acc.room }).then(function (r) { if (r.ok) closeModal(); else m.disabled = false; });
+      }
+    });
   }
 
   function openShow() {

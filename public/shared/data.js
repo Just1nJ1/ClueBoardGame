@@ -8,7 +8,7 @@
   // 棋盘：22 x 22
   //  '.' 走廊   '#' 墙   字母 = 房间
   var MAP = [
-    'AAAAAA.#BBBBBB##CCCCCC', // 0
+    'AAAAAA.#BBBBBB#.CCCCCC', // 0
     'AAAAAA..BBBBBB..CCCCCC', // 1
     'AAAAAA..BBBBBB..CCCCCC', // 2
     'AAAAAA..BBBBBB..CCCCCC', // 3
@@ -29,7 +29,7 @@
     'GGGGGG..HHHHHH..IIIIII', // 18
     'GGGGGG..HHHHHH..IIIIII', // 19
     'GGGGGG..HHHHHH..IIIIII', // 20
-    'GGGGGG##HHHHHH#.IIIIII'  // 21
+    'GGGGGG.#HHHHHH#.IIIIII'  // 21
   ];
 
   var SUSPECTS = [
@@ -38,7 +38,9 @@
     { id: 'suyao',   name: '苏遥', title: '落魄画家',   emoji: '🎨', color: '#2f9e44', start: [21, 15] },
     { id: 'zhou',    name: '周正', title: '家族律师',   emoji: '⚖️', color: '#868e96', start: [15, 21] },
     { id: 'tang',    name: '唐启', title: '天文学教授', emoji: '🔭', color: '#7048e8', start: [0, 15] },
-    { id: 'afu',     name: '阿芙', title: '神秘灵媒',   emoji: '🔮', color: '#d6336c', start: [0, 6] }
+    { id: 'afu',     name: '阿芙', title: '神秘灵媒',   emoji: '🔮', color: '#d6336c', start: [0, 6] },
+    { id: 'guman',   name: '顾满', title: '见习记者',   emoji: '📷', color: '#b8860b', start: [15, 0] },
+    { id: 'qinchuan', name: '秦川', title: '庄园园丁',  emoji: '🌿', color: '#8b5a2b', start: [6, 21] }
   ];
 
   var WEAPONS = [
@@ -47,7 +49,9 @@
     { id: 'bow',     name: '古董弩', emoji: '🏹' },
     { id: 'statue',  name: '铜像',   emoji: '🗿' },
     { id: 'scarf',   name: '丝巾',   emoji: '🧣' },
-    { id: 'watch',   name: '怀表链', emoji: '⌚' }
+    { id: 'watch',   name: '怀表链', emoji: '⌚' },
+    { id: 'shears',  name: '园艺剪', emoji: '✂️' },
+    { id: 'syringe', name: '注射器', emoji: '💉' }
   ];
 
   // doors: 门外那一格走廊的坐标 [x, y]
