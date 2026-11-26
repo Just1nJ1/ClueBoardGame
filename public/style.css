@@ -279,6 +279,7 @@ button { touch-action: manipulation; cursor: pointer; }
 .nb td.mk { cursor: pointer; font-weight: 800; font-size: 15px; }
 .nb td.mk.locked { background: rgba(255,255,255,.07); cursor: default; font-weight: 600; }
 .nb td.nm.locked { cursor: default; }
+.nb.ro td.nm, .nb.ro td.mk { cursor: default; }
 .lock-legend { background: rgba(255,255,255,.12); border-radius: 4px; padding: 0 4px; color: var(--text); }
 .nb td.mk.yes { color: var(--green); }
 .nb td.mk.no { color: var(--red); }

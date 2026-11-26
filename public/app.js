@@ -830,7 +830,8 @@
     return auto;
   }
 
-  function notesHTML() {
+  // readOnly：推理 / 指控弹窗里的笔记只能看，不能改
+  function notesHTML(readOnly) {
     var g = V.game, me = V.you;
     var nb = nbLoad();
     var marks = nb.marks || {}, flags = nb.flags || {};
@@ -847,9 +848,11 @@
       var m = marks[card] || {};
       return flags[card] === 'known' || order.some(function (pid) { return (a[pid] || m[pid]) === 'yes'; });
     }
-    var html = '<p class="hint" style="margin-top:4px">还可能是答案：嫌疑人 <b>' + remain[0] + '</b> · 凶器 <b>' + remain[1] + '</b> · 房间 <b>' + remain[2] + '</b>。点名字标记怀疑/排除，点格子记录谁有这张牌（✗→✓→?）。<span class="lock-legend">带底色</span>的是确定信息（你的牌、别人给你看过的牌、谁无法反驳），不能修改。</p>';
+    var html = '<p class="hint" style="margin-top:4px">还可能是答案：嫌疑人 <b>' + remain[0] + '</b> · 凶器 <b>' + remain[1] + '</b> · 房间 <b>' + remain[2] + '</b>。' +
+      (readOnly ? '<b>这里只能查看</b>，要修改请关掉弹窗，到下方「📝 笔记」页。' :
+        '点名字标记怀疑/排除，点格子记录谁有这张牌（✗→✓→?）。<span class="lock-legend">带底色</span>的是确定信息（你的牌、别人给你看过的牌、谁无法反驳），不能修改。') + '</p>';
     var many = order.length > 6;
-    html += '<table class="nb' + (many ? ' many' : '') + '"><thead><tr><th class="nm">线索</th>' + order.map(function (pid) {
+    html += '<table class="nb' + (many ? ' many' : '') + (readOnly ? ' ro' : '') + '"><thead><tr><th class="nm">线索</th>' + order.map(function (pid) {
       var p = player(pid);
       return '<th class="' + (pid === myId() ? 'me' : '') + '">' + esc(p ? p.name.slice(0, many ? 2 : 3) : '?') + '</th>';
     }).join('') + '</tr></thead><tbody>';
@@ -859,12 +862,12 @@
         var known = isKnown(c.id);
         var cls = known ? 'known' : flags[c.id] === 'sus' ? 'sus' : '';
         var rowLocked = certainHolder(c.id); // 已确定在谁手里：整行都不能改
-        html += '<tr class="' + cls + '"><td class="nm' + (rowLocked ? ' locked' : '') + '" data-nbrow="' + c.id + '"' + (rowLocked ? ' data-locked="1"' : '') + '>' + c.emoji + ' ' + c.name + '</td>';
+        html += '<tr class="' + cls + '"><td class="nm' + (rowLocked ? ' locked' : '') + '"' + (readOnly ? '' : ' data-nbrow="' + c.id + '"' + (rowLocked ? ' data-locked="1"' : '')) + '>' + c.emoji + ' ' + c.name + '</td>';
         order.forEach(function (pid) {
           var a = (auto[c.id] || {})[pid];
           var m = a ? '' : (marks[c.id] || {})[pid];
           var v = a || m || '';
-          html += '<td class="mk ' + v + (a ? ' locked' : '') + '" data-nbcell="' + c.id + '|' + pid + '"' + (a ? ' data-locked="1"' : '') + '>' + (SYM[v] || '') + '</td>';
+          html += '<td class="mk ' + v + (a ? ' locked' : '') + '"' + (readOnly ? '' : ' data-nbcell="' + c.id + '|' + pid + '"' + (a ? ' data-locked="1"' : '')) + '>' + (SYM[v] || '') + '</td>';
         });
         html += '</tr>';
       });
@@ -1002,28 +1005,37 @@
     if (!pos || !pos.room) return;
     var room = D.roomById[pos.room];
     ui.sugg = {};
-    function draw() {
-      var info = knownForPicker();
-      var el = openModal('suggest',
+    var info = knownForPicker();
+    var el = openModal('suggest',
+      '<div class="modal-tabs"><button data-mt="suggest" class="active">🔎 推理</button><button data-mt="notes">📝 笔记</button></div>' +
+      '<div id="sug-pane">' +
         '<h2>🔎 在' + room.emoji + room.name + '提出推理</h2>' +
         '<p class="desc">房间固定为当前房间。被点名的人物和凶器会被带到这里。</p>' +
         '<div class="section-title">凶手是谁？</div>' + optGrid(D.SUSPECTS, 'suspect', ui.sugg, info) +
         '<div class="section-title">用的什么凶器？</div>' + optGrid(D.WEAPONS, 'weapon', ui.sugg, info) +
         '<div class="modal-actions"><button class="btn" data-m="cancel">取消</button>' +
-        '<button class="btn btn-primary" data-m="ok" ' + (ui.sugg.suspect && ui.sugg.weapon ? '' : 'disabled') + '>提出推理</button></div>');
-      el.addEventListener('click', function (e) {
-        var o = e.target.closest('.opt');
-        if (o) { pickOpt(el, o, ui.sugg); el.querySelector('[data-m=ok]').disabled = !(ui.sugg.suspect && ui.sugg.weapon); return; }
-        var m = e.target.closest('[data-m]');
-        if (!m) return;
-        if (m.dataset.m === 'cancel') closeModal();
-        if (m.dataset.m === 'ok' && !m.disabled) {
-          m.disabled = true;
-          act('suggest', { suspect: ui.sugg.suspect, weapon: ui.sugg.weapon }).then(function (r) { if (r.ok) closeModal(); else m.disabled = false; });
-        }
-      });
+        '<button class="btn btn-primary" data-m="ok" disabled>提出推理</button></div>' +
+      '</div><div id="sug-notes" class="hidden"></div>');
+    function showTab(t) {
+      $all('[data-mt]', el).forEach(function (b) { b.classList.toggle('active', b.dataset.mt === t); });
+      if (t === 'notes') $('#sug-notes').innerHTML = notesHTML(true);
+      $('#sug-pane').classList.toggle('hidden', t !== 'suggest');
+      $('#sug-notes').classList.toggle('hidden', t !== 'notes');
+      el.scrollTop = 0;
     }
-    draw();
+    el.addEventListener('click', function (e) {
+      var mt = e.target.closest('[data-mt]');
+      if (mt) { showTab(mt.dataset.mt); return; }
+      var o = e.target.closest('.opt');
+      if (o) { pickOpt(el, o, ui.sugg); el.querySelector('[data-m=ok]').disabled = !(ui.sugg.suspect && ui.sugg.weapon); return; }
+      var m = e.target.closest('[data-m]');
+      if (!m) return;
+      if (m.dataset.m === 'cancel') closeModal();
+      if (m.dataset.m === 'ok' && !m.disabled) {
+        m.disabled = true;
+        act('suggest', { suspect: ui.sugg.suspect, weapon: ui.sugg.weapon }).then(function (r) { if (r.ok) closeModal(); else m.disabled = false; });
+      }
+    });
   }
 
   // 指控用的选项：我有的牌灰掉且不能选；笔记里记了别人有 / 手动排除的牌灰掉但仍可选
@@ -1062,7 +1074,7 @@
         '<div class="modal-actions"><button class="btn" data-m="cancel">再想想</button>' +
         '<button class="btn btn-danger" data-m="ok" ' + (ready() ? '' : 'disabled') + '>确认指控</button></div>';
     }
-    function drawNotes() { $('#acc-notes').innerHTML = notesHTML(); }
+    function drawNotes() { $('#acc-notes').innerHTML = notesHTML(true); }
     function showTab(t) {
       $all('[data-mt]', el).forEach(function (b) { b.classList.toggle('active', b.dataset.mt === t); });
       if (t === 'notes') drawNotes(); else drawAccuse();  // 切回来时按最新笔记重新标灰
@@ -1074,7 +1086,6 @@
     el.addEventListener('click', function (e) {
       var mt = e.target.closest('[data-mt]');
       if (mt) { showTab(mt.dataset.mt); return; }
-      if (handleNotesClick(e)) { drawNotes(); return; }
       var o = e.target.closest('.opt');
       if (o) {
         if (o.disabled || o.classList.contains('mine')) return;
