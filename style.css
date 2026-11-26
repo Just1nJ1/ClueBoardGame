@@ -277,12 +277,14 @@ button { touch-action: manipulation; cursor: pointer; }
 .nb tr.sus td.nm { color: var(--gold); font-weight: 700; }
 .nb tr.grp td { background: var(--panel); color: var(--gold); font-weight: 700; text-align: left; padding-left: 6px; height: 28px; font-size: 12px; }
 .nb td.mk { cursor: pointer; font-weight: 800; font-size: 15px; }
-.nb td.mk.auto { color: var(--muted); font-weight: 600; }
+.nb td.mk.locked { background: rgba(255,255,255,.07); cursor: default; font-weight: 600; }
+.nb td.nm.locked { cursor: default; }
+.lock-legend { background: rgba(255,255,255,.12); border-radius: 4px; padding: 0 4px; color: var(--text); }
 .nb td.mk.yes { color: var(--green); }
 .nb td.mk.no { color: var(--red); }
 .nb td.mk.maybe { color: var(--gold); }
-.nb td.mk.auto.yes { color: #8fd19e; }
-.nb td.mk.auto.no { color: #d98b8b; }
+.nb td.mk.locked.yes { color: #8fd19e; }
+.nb td.mk.locked.no { color: #d98b8b; }
 
 /* ---------- 记录 ---------- */
 .log { list-style: none; padding: 0; margin: 0; }
