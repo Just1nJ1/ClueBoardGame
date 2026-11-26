@@ -1,0 +1,14 @@
+{
+  "name": "mist-manor",
+  "version": "1.0.0",
+  "description": "迷雾山庄 —— 局域网多人推理桌游（手机网页版）",
+  "private": true,
+  "scripts": {
+    "start": "node server.js",
+    "test": "node test/run-tests.js",
+    "deploy": "node test/run-tests.js && git subtree push --prefix public origin gh-pages"
+  },
+  "engines": {
+    "node": ">=14.10"
+  }
+}
