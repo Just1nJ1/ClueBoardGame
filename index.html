@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="迷雾山庄">
+  <meta name="theme-color" content="#14151f">
+  <meta name="format-detection" content="telephone=no">
+  <title>迷雾山庄 · 推理桌游</title>
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div id="app">
+    <div id="conn-banner" class="hidden">⚠️ 与服务器的连接断开，正在重连…</div>
+
+    <!-- 1. 取名加入 -->
+    <section id="screen-join" class="screen hidden">
+      <div class="hero">
+        <div class="hero-icon">🕯️</div>
+        <h1>迷雾山庄</h1>
+        <p class="tagline">雨夜，山庄主人倒在血泊中。<br>凶手就在你们之中。</p>
+      </div>
+      <form id="join-form" class="card-box" autocomplete="off">
+        <label for="join-name">给自己起个名字</label>
+        <input id="join-name" maxlength="12" placeholder="例如：小王" enterkeyhint="go">
+        <div id="room-status" class="room-status hidden"></div>
+        <button type="submit" id="btn-join" class="btn btn-primary btn-block hidden">加入游戏</button>
+        <div id="room-entry" class="hidden">
+          <button type="button" id="btn-create" class="btn btn-primary btn-block">🏠 创建房间（我当房主）</button>
+          <div class="divider"><span>或者加入朋友的房间</span></div>
+          <div class="code-row">
+            <input id="join-code" maxlength="6" placeholder="房间码" autocapitalize="characters" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="go">
+            <button type="button" id="btn-join-room" class="btn">加入房间</button>
+          </div>
+        </div>
+        <p id="join-hint" class="hint"></p>
+      </form>
+      <p id="join-devices" class="hint center"></p>
+      <button id="btn-spectate" class="btn btn-ghost btn-block hidden">先旁观</button>
+      <button id="btn-leave-room" class="btn btn-ghost btn-block hidden">离开这个房间</button>
+    </section>
+
+    <!-- 2. 大厅 -->
+    <section id="screen-lobby" class="screen hidden">
+      <div class="lobby-head">
+        <h1>迷雾山庄 <span class="sub">大厅</span></h1>
+      </div>
+      <div class="card-box share-box">
+        <div class="share-title" id="share-title"></div>
+        <div id="share-urls"></div>
+      </div>
+      <div class="card-box">
+        <div class="box-title">已加入的玩家 <span id="lobby-count" class="pill"></span></div>
+        <ul id="lobby-players" class="player-list"></ul>
+        <p id="lobby-devices" class="hint"></p>
+      </div>
+      <div class="card-box">
+        <div class="box-title">选择你的角色 <span class="hint-inline">（不选会随机分配）</span></div>
+        <div id="char-picker" class="char-grid"></div>
+      </div>
+      <div id="lobby-actions" class="lobby-actions"></div>
+      <details class="card-box rules">
+        <summary>📖 玩法说明</summary>
+        <div class="rules-body">
+          <p><b>目标：</b>找出档案袋里的三张牌 —— <b>凶手</b>、<b>凶器</b>、<b>案发房间</b>。</p>
+          <p><b>开局：</b>其余的牌随机平分给所有玩家。你手里的牌一定不是答案。</p>
+          <p><b>移动：</b>轮到你时掷两颗骰子，最多走点数那么多步，点亮的格子都能去。进入房间消耗 1 步并立刻停下。走廊里一格只能站一个人。</p>
+          <p><b>地道：</b>天文台⇄酒窖、钟楼⇄实验室、琴房⇄茶室 之间有地道。回合开始时在这些房间里，可以不掷骰子直接钻地道。</p>
+          <p><b>推理：</b>进入房间后，可以说"凶手是 X，在这个房间，用 Y"。被点名的人物和凶器会被带到这个房间。</p>
+          <p><b>反驳：</b>从你下家开始依次检查，第一个手里有其中任意一张牌的人，必须<b>悄悄</b>给你看一张（由 TA 选）。别人只知道 TA 出示了牌，不知道是哪张。</p>
+          <p><b>被带走：</b>如果你被别人的推理带进了某个房间，下回合可以留在原地直接推理。</p>
+          <p><b>指控：</b>自己的回合内随时可以指控。猜对就赢；猜错则出局，但还要继续帮别人反驳。</p>
+          <p><b>笔记：</b>"笔记"页会自动记下你的手牌、别人给你看过的牌、以及谁"无法反驳"。</p>
+        </div>
+      </details>
+    </section>
+
+    <!-- 3. 游戏 -->
+    <section id="screen-game" class="screen hidden">
+      <div id="status-bar"></div>
+      <div id="board-wrap">
+        <div id="board"></div>
+      </div>
+      <div id="board-tools">
+        <button id="btn-zoom" class="chip-btn">🔍 放大棋盘</button>
+        <span id="legend" class="hint-inline"></span>
+      </div>
+      <nav id="tabs">
+        <button data-tab="hand" class="active">🃏 手牌</button>
+        <button data-tab="notes">📝 笔记</button>
+        <button data-tab="log">📜 记录</button>
+        <button data-tab="players">👥 玩家</button>
+      </nav>
+      <div id="tab-content"></div>
+      <div id="action-spacer"></div>
+      <div id="action-bar"></div>
+    </section>
+
+    <div id="modal-root"></div>
+    <div id="toast-root"></div>
+  </div>
+  <script src="shared/data.js"></script>
+  <script src="shared/game.js"></script>
+  <script src="net.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
