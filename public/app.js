@@ -809,7 +809,9 @@
   function nbLoad() { try { return JSON.parse(sget(nbKey()) || '{}'); } catch (e) { return {}; } }
   function nbSave(nb) { sset(nbKey(), JSON.stringify(nb)); }
 
-  // 根据手牌、别人出示的牌、"无法反驳"自动推出的标记
+  // 确定的事实（不能手动修改，且优先于手动标记）：
+  //   我的手牌 / 别人给我看过的牌 → 持有者 ✓，其他人 ✗
+  //   某人"无法反驳" → 他肯定没有那三张牌 ✗
   function autoMarks() {
     var g = V.game, me = V.you;
     var auto = {}; // auto[card][pid] = 'yes' | 'no'
@@ -817,6 +819,8 @@
     function owns(card, pid) { g.order.forEach(function (o) { set(card, o, o === pid ? 'yes' : 'no'); }); }
     if (!me) return auto;
     me.hand.forEach(function (c) { owns(c, me.id); });
+    // 我知道自己全部的手牌：不在手里的牌，我这一列肯定是 ✗
+    Object.keys(D.cardById).forEach(function (c) { if (me.hand.indexOf(c) < 0) set(c, me.id, 'no'); });
     me.seen.forEach(function (s) { owns(s.card, s.from); });
     (g.history || []).forEach(function (h) {
       (h.passed || []).forEach(function (pid) { [h.suspect, h.weapon, h.room].forEach(function (c) { set(c, pid, 'no'); }); });
@@ -837,12 +841,13 @@
     var remain = groups.map(function (gr) {
       return gr[1].filter(function (c) { return !isKnown(c.id); }).length;
     });
+    function certainHolder(card) { var a = auto[card] || {}; return order.some(function (pid) { return a[pid] === 'yes'; }); }
     function isKnown(card) {
       var a = auto[card] || {};
       var m = marks[card] || {};
-      return flags[card] === 'known' || order.some(function (pid) { return (m[pid] || a[pid]) === 'yes'; });
+      return flags[card] === 'known' || order.some(function (pid) { return (a[pid] || m[pid]) === 'yes'; });
     }
-    var html = '<p class="hint" style="margin-top:4px">还可能是答案：嫌疑人 <b>' + remain[0] + '</b> · 凶器 <b>' + remain[1] + '</b> · 房间 <b>' + remain[2] + '</b>。点名字标记怀疑/排除，点格子记录谁有这张牌（✗→✓→?）。灰色是自动推出来的。</p>';
+    var html = '<p class="hint" style="margin-top:4px">还可能是答案：嫌疑人 <b>' + remain[0] + '</b> · 凶器 <b>' + remain[1] + '</b> · 房间 <b>' + remain[2] + '</b>。点名字标记怀疑/排除，点格子记录谁有这张牌（✗→✓→?）。<span class="lock-legend">带底色</span>的是确定信息（你的牌、别人给你看过的牌、谁无法反驳），不能修改。</p>';
     var many = order.length > 6;
     html += '<table class="nb' + (many ? ' many' : '') + '"><thead><tr><th class="nm">线索</th>' + order.map(function (pid) {
       var p = player(pid);
@@ -853,12 +858,13 @@
       gr[1].forEach(function (c) {
         var known = isKnown(c.id);
         var cls = known ? 'known' : flags[c.id] === 'sus' ? 'sus' : '';
-        html += '<tr class="' + cls + '"><td class="nm" data-nbrow="' + c.id + '">' + c.emoji + ' ' + c.name + '</td>';
+        var rowLocked = certainHolder(c.id); // 已确定在谁手里：整行都不能改
+        html += '<tr class="' + cls + '"><td class="nm' + (rowLocked ? ' locked' : '') + '" data-nbrow="' + c.id + '"' + (rowLocked ? ' data-locked="1"' : '') + '>' + c.emoji + ' ' + c.name + '</td>';
         order.forEach(function (pid) {
-          var m = (marks[c.id] || {})[pid];
           var a = (auto[c.id] || {})[pid];
-          var v = m || a || '';
-          html += '<td class="mk ' + v + (m ? '' : ' auto') + '" data-nbcell="' + c.id + '|' + pid + '">' + (SYM[v] || '') + '</td>';
+          var m = a ? '' : (marks[c.id] || {})[pid];
+          var v = a || m || '';
+          html += '<td class="mk ' + v + (a ? ' locked' : '') + '" data-nbcell="' + c.id + '|' + pid + '"' + (a ? ' data-locked="1"' : '') + '>' + (SYM[v] || '') + '</td>';
         });
         html += '</tr>';
       });
@@ -877,7 +883,7 @@
     Object.keys(D.cardById).forEach(function (id) {
       var holder = null;
       g.order.forEach(function (pid) {
-        var v = (marks[id] || {})[pid] || (auto[id] || {})[pid];
+        var v = (auto[id] || {})[pid] || (marks[id] || {})[pid];
         if (v === 'yes' && !holder) holder = pid;
       });
       var mine = !!(me && me.hand.indexOf(id) >= 0);
@@ -891,6 +897,12 @@
     var row = e.target.closest('[data-nbrow]');
     var cell = e.target.closest('[data-nbcell]');
     if (!row && !cell) return false;
+    var target = cell || row;
+    var parts0 = cell ? cell.dataset.nbcell.split('|') : [row.dataset.nbrow];
+    var a = autoMarks()[parts0[0]] || {};
+    var locked = target.dataset.locked === '1' ||
+      (cell ? !!a[parts0[1]] : Object.keys(a).some(function (pid) { return a[pid] === 'yes'; }));
+    if (locked) { toast('这是确定的信息，不能修改'); return true; }
     var nb = nbLoad();
     nb.marks = nb.marks || {}; nb.flags = nb.flags || {};
     if (row) {
