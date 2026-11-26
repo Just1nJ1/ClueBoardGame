@@ -9,7 +9,7 @@
 })(this, function (D, nodeCrypto) {
 'use strict';
 
-const MAX_PLAYERS = 6;
+const MAX_PLAYERS = D.SUSPECTS.length; // 每人一个角色，最多 8 人
 const MIN_PLAYERS = 2;
 const webCrypto = typeof crypto !== 'undefined' && crypto.getRandomValues ? crypto : null;
 
